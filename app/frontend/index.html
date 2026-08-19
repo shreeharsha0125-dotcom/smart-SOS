@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Smart SOS - Dual Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans">
+
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-50">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-2">
+        <div class="bg-red-600/20 text-red-500 p-2 rounded-xl border border-red-500/30">
+          <i data-lucide="shield-alert" class="w-6 h-6"></i>
+        </div>
+        <span class="font-bold text-xl text-white">Smart <span class="text-red-500">SOS</span></span>
+      </div>
+
+      <div class="flex bg-slate-800 p-1 rounded-xl border border-slate-700">
+        <button id="tab-victim-btn" onclick="switchTab('victim')" class="px-4 py-1.5 rounded-lg text-sm font-medium transition bg-red-600 text-white shadow">
+          Victim SOS
+        </button>
+        <button id="tab-volunteer-btn" onclick="switchTab('volunteer')" class="px-4 py-1.5 rounded-lg text-sm font-medium transition text-slate-400 hover:text-white">
+          Volunteer Portal
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto p-4 md:p-6 flex-1 w-full">
+
+    <!-- 1. VICTIM PORTAL -->
+    <section id="victim-view" class="space-y-6">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="md:col-span-1 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+          <h2 class="text-lg font-bold text-white flex items-center gap-2">
+            <i data-lucide="bell" class="w-5 h-5 text-red-500"></i> Broadcast SOS
+          </h2>
+          <form onsubmit="triggerSOS(event)" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">Emergency Type</label>
+              <select id="sos-type" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none">
+                <option value="MEDICAL">Medical Emergency</option>
+                <option value="FIRE">Fire & Hazard</option>
+                <option value="ACCIDENT">Road Accident</option>
+                <option value="NATURAL_DISASTER">Disaster / Flood</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">Severity: <span id="severity-val" class="text-red-400 font-bold">4</span> / 5</label>
+              <input type="range" id="sos-severity" min="1" max="5" value="4" oninput="document.getElementById('severity-val').innerText = this.value" class="w-full accent-red-500">
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <label class="block text-slate-400 mb-1">Latitude</label>
+                <input type="text" id="sos-lat" value="12.9720" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Longitude</label>
+                <input type="text" id="sos-lon" value="77.5930" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">
+              </div>
+            </div>
+            <button type="submit" id="sos-submit-btn" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-xl shadow-lg transition flex items-center justify-center gap-2">
+              <i data-lucide="radio" class="w-5 h-5"></i> SEND EMERGENCY SOS
+            </button>
+          </form>
+        </div>
+
+        <div class="md:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col">
+          <div class="flex items-center justify-between pb-4 border-b border-slate-800">
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <i data-lucide="users" class="w-5 h-5 text-blue-400"></i> Top 5 Allocated Responders
+            </h2>
+            <span id="allocation-badge" class="px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-800 text-slate-400">Standby</span>
+          </div>
+          <div id="victim-empty-state" class="flex-1 flex flex-col items-center justify-center py-12 text-slate-500">
+            <i data-lucide="radar" class="w-12 h-12 mb-3 text-slate-600"></i>
+            <p class="text-sm">No active SOS. Send a request to query database and rank volunteers.</p>
+          </div>
+          <div id="allocated-volunteers-list" class="space-y-3 mt-4 hidden"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. VOLUNTEER PORTAL -->
+    <section id="volunteer-view" class="space-y-6 hidden">
+      
+      <!-- AUTH CARD -->
+      <div id="volunteer-auth-card" class="max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-5">
+        <div class="flex justify-center border-b border-slate-800 pb-3">
+          <button id="auth-tab-login" onclick="toggleAuthMode('login')" class="px-4 py-1.5 text-sm font-semibold text-emerald-400 border-b-2 border-emerald-400">Log In</button>
+          <button id="auth-tab-register" onclick="toggleAuthMode('register')" class="px-4 py-1.5 text-sm font-semibold text-slate-400">New Registration</button>
+        </div>
+
+        <!-- LOGIN FORM -->
+        <form id="volunteer-login-form" onsubmit="handleLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Email Address</label>
+            <input type="email" id="login-email" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Password</label>
+            <input type="password" id="login-pass" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm">
+          </div>
+          <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl transition">
+            Sign In to Volunteer Portal
+          </button>
+        </form>
+
+        <!-- REGISTER FORM -->
+        <form id="volunteer-register-form" onsubmit="handleRegister(event)" class="space-y-3 hidden">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Full Name</label>
+            <input type="text" id="reg-name" required placeholder="e.g. Sarah Connor" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Email</label>
+            <input type="email" id="reg-email" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Phone</label>
+              <input type="tel" id="reg-phone" required placeholder="+91..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Password</label>
+              <input type="password" id="reg-pass" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm">
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Skills & Certifications</label>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <label class="flex items-center space-x-1.5 bg-slate-800 p-2 rounded-lg"><input type="checkbox" name="reg-skills" value="CPR" class="accent-emerald-500"> <span>CPR</span></label>
+              <label class="flex items-center space-x-1.5 bg-slate-800 p-2 rounded-lg"><input type="checkbox" name="reg-skills" value="FIRST_AID" class="accent-emerald-500" checked> <span>First Aid</span></label>
+              <label class="flex items-center space-x-1.5 bg-slate-800 p-2 rounded-lg"><input type="checkbox" name="reg-skills" value="PARAMEDIC" class="accent-emerald-500"> <span>Paramedic</span></label>
+              <label class="flex items-center space-x-1.5 bg-slate-800 p-2 rounded-lg"><input type="checkbox" name="reg-skills" value="FIREFIGHTING" class="accent-emerald-500"> <span>Firefighting</span></label>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label class="block text-slate-400 mb-1">Latitude</label>
+              <input type="text" id="reg-lat" value="12.9716" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">Longitude</label>
+              <input type="text" id="reg-lon" value="77.5946" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5">
+            </div>
+          </div>
+          <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl transition">
+            Create Account & Join Pool
+          </button>
+        </form>
+      </div>
+
+      <!-- DASHBOARD (AUTHENTICATED) -->
+      <div id="volunteer-dashboard" class="max-w-2xl mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-6 hidden">
+        <div class="flex items-center justify-between pb-4 border-b border-slate-800">
+          <div>
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+              <i data-lucide="user-check" class="w-5 h-5 text-emerald-400"></i> Welcome, <span id="dash-name"></span>
+            </h2>
+            <p class="text-xs text-slate-400" id="dash-email"></p>
+          </div>
+          <button onclick="handleLogout()" class="text-xs bg-slate-800 hover:bg-slate-700 text-red-400 px-3 py-1.5 rounded-lg border border-slate-700">Logout</button>
+        </div>
+
+        <form onsubmit="handleUpdateProfile(event)" class="space-y-4">
+          <div class="flex items-center justify-between bg-slate-800/80 p-4 rounded-xl border border-slate-700">
+            <div>
+              <p class="text-sm font-semibold text-white">Duty Availability</p>
+              <p class="text-xs text-slate-400">When toggled off, you will not receive emergency alerts.</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="dash-available" class="sr-only peer">
+              <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+            </label>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div>
+              <label class="block text-slate-400 mb-1">Current Latitude</label>
+              <input type="text" id="dash-lat" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-white">
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">Current Longitude</label>
+              <input type="text" id="dash-lon" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-white">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs text-slate-400 mb-2 font-semibold">Update Certified Skills</label>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <label class="flex items-center space-x-2 bg-slate-800 p-2 rounded-lg"><input type="checkbox" name="dash-skills" value="CPR" class="accent-emerald-500"> <span>CPR</span></label>
+              <label class="flex items-center space-x-2 bg-slate-800 p-2 rounded-lg"><input type="checkbox" name="dash-skills" value="FIRST_AID" class="accent-emerald-500"> <span>First Aid</span></label>
+              <label class="flex items-center space-x-2 bg-slate-800 p-2 rounded-lg"><input type="checkbox" name="dash-skills" value="PARAMEDIC" class="accent-emerald-500"> <span>Paramedic</span></label>
+              <label class="flex items-center space-x-2 bg-slate-800 p-2 rounded-lg"><input type="checkbox" name="dash-skills" value="FIREFIGHTING" class="accent-emerald-500"> <span>Firefighting</span></label>
+            </div>
+          </div>
+
+          <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-xl transition">
+            Save & Update Database Details
+          </button>
+        </form>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    const API_BASE = "http://127.0.0.1:8000/api";
+    let currentVolunteer = JSON.parse(localStorage.getItem('smart_sos_user')) || null;
+
+    function switchTab(tab) {
+      const isVictim = tab === 'victim';
+      document.getElementById('victim-view').classList.toggle('hidden', !isVictim);
+      document.getElementById('volunteer-view').classList.toggle('hidden', isVictim);
+
+      document.getElementById('tab-victim-btn').className = isVictim 
+        ? 'px-4 py-1.5 rounded-lg text-sm font-medium transition bg-red-600 text-white shadow'
+        : 'px-4 py-1.5 rounded-lg text-sm font-medium transition text-slate-400 hover:text-white';
+
+      document.getElementById('tab-volunteer-btn').className = !isVictim 
+        ? 'px-4 py-1.5 rounded-lg text-sm font-medium transition bg-emerald-600 text-white shadow'
+        : 'px-4 py-1.5 rounded-lg text-sm font-medium transition text-slate-400 hover:text-white';
+    }
+
+    function toggleAuthMode(mode) {
+      const isLogin = mode === 'login';
+      document.getElementById('volunteer-login-form').classList.toggle('hidden', !isLogin);
+      document.getElementById('volunteer-register-form').classList.toggle('hidden', isLogin);
+      document.getElementById('auth-tab-login').className = isLogin 
+        ? 'px-4 py-1.5 text-sm font-semibold text-emerald-400 border-b-2 border-emerald-400' 
+        : 'px-4 py-1.5 text-sm font-semibold text-slate-400';
+      document.getElementById('auth-tab-register').className = !isLogin 
+        ? 'px-4 py-1.5 text-sm font-semibold text-emerald-400 border-b-2 border-emerald-400' 
+        : 'px-4 py-1.5 text-sm font-semibold text-slate-400';
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      const skills = Array.from(document.querySelectorAll('input[name="reg-skills"]:checked')).map(cb => cb.value);
+      const payload = {
+        name: document.getElementById('reg-name').value,
+        email: document.getElementById('reg-email').value,
+        phone: document.getElementById('reg-phone').value,
+        password: document.getElementById('reg-pass').value,
+        latitude: parseFloat(document.getElementById('reg-lat').value),
+        longitude: parseFloat(document.getElementById('reg-lon').value),
+        skills: skills
+      };
+
+      try {
+        const res = await fetch(`${API_BASE}/volunteer/register`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Registration failed');
+        alert("Account registered successfully in SQLite database!");
+        loginUser(data);
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const payload = {
+        email: document.getElementById('login-email').value,
+        password: document.getElementById('login-pass').value
+      };
+
+      try {
+        const res = await fetch(`${API_BASE}/volunteer/login`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Login failed');
+        loginUser(data);
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function loginUser(user) {
+      currentVolunteer = user;
+      localStorage.setItem('smart_sos_user', JSON.stringify(user));
+      renderDashboard();
+    }
+
+    function handleLogout() {
+      currentVolunteer = null;
+      localStorage.removeItem('smart_sos_user');
+      document.getElementById('volunteer-auth-card').classList.remove('hidden');
+      document.getElementById('volunteer-dashboard').classList.add('hidden');
+    }
+
+    function renderDashboard() {
+      if (!currentVolunteer) return;
+      document.getElementById('volunteer-auth-card').classList.add('hidden');
+      document.getElementById('volunteer-dashboard').classList.remove('hidden');
+
+      document.getElementById('dash-name').innerText = currentVolunteer.name;
+      document.getElementById('dash-email').innerText = currentVolunteer.email;
+      document.getElementById('dash-lat').value = currentVolunteer.latitude;
+      document.getElementById('dash-lon').value = currentVolunteer.longitude;
+      document.getElementById('dash-available').checked = currentVolunteer.is_available;
+
+      const skills = currentVolunteer.skills || [];
+      document.querySelectorAll('input[name="dash-skills"]').forEach(cb => {
+        cb.checked = skills.includes(cb.value);
+      });
+    }
+
+    async function handleUpdateProfile(e) {
+      e.preventDefault();
+      const skills = Array.from(document.querySelectorAll('input[name="dash-skills"]:checked')).map(cb => cb.value);
+      const payload = {
+        volunteer_id: currentVolunteer.id,
+        latitude: parseFloat(document.getElementById('dash-lat').value),
+        longitude: parseFloat(document.getElementById('dash-lon').value),
+        is_available: document.getElementById('dash-available').checked,
+        skills: skills
+      };
+
+      try {
+        const res = await fetch(`${API_BASE}/volunteer/update`, {
+          method: 'PUT',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Update failed');
+        currentVolunteer = data;
+        localStorage.setItem('smart_sos_user', JSON.stringify(currentVolunteer));
+        alert("Database profile updated successfully!");
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function triggerSOS(e) {
+      e.preventDefault();
+      const payload = {
+        sos_id: "sos_" + Date.now(),
+        user_id: "victim_user",
+        emergency_type: document.getElementById('sos-type').value,
+        severity: parseInt(document.getElementById('sos-severity').value),
+        latitude: parseFloat(document.getElementById('sos-lat').value),
+        longitude: parseFloat(document.getElementById('sos-lon').value)
+      };
+
+      try {
+        const res = await fetch(`${API_BASE}/sos/dispatch`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(payload)
+        });
+        const top5 = await res.json();
+        if (!res.ok) throw new Error(top5.detail || 'Failed to dispatch SOS');
+
+        document.getElementById('victim-empty-state').classList.add('hidden');
+        const container = document.getElementById('allocated-volunteers-list');
+        container.classList.remove('hidden');
+        container.innerHTML = '';
+
+        const badge = document.getElementById('allocation-badge');
+        badge.className = 'px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        badge.innerText = `${top5.length} Responders Allocated`;
+
+        top5.forEach((v, i) => {
+          const card = document.createElement('div');
+          card.className = 'bg-slate-800 p-4 rounded-xl border border-slate-700 flex justify-between items-center';
+          card.innerHTML = `
+            <div>
+              <span class="text-xs bg-red-600/30 text-red-400 font-bold px-2 py-0.5 rounded">#${i+1} Ranked</span>
+              <h4 class="font-bold text-white text-base mt-1">${v.name}</h4>
+              <p class="text-xs text-slate-400">Phone: ${v.phone} | Skills: ${v.skills.join(', ')}</p>
+            </div>
+            <div class="text-right">
+              <span class="text-xs font-bold text-emerald-400 bg-emerald-950 px-2 py-1 rounded border border-emerald-800">
+                ETA: ${v.predicted_eta_minutes} mins
+              </span>
+              <p class="text-xs text-slate-400 mt-1">Score: ${v.svsa_score} | ${v.distance_km} km</p>
+            </div>
+          `;
+          container.appendChild(card);
+        });
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    window.onload = () => {
+      lucide.createIcons();
+      if (currentVolunteer) renderDashboard();
+    };
+  </script>
+</body>
+</html>
